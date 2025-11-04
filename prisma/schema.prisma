@@ -1,0 +1,137 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Inventory {
+  id String @id @default(cuid())
+  name String
+  description String?
+  quantity Int
+  price Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  location String
+  media Media[]
+  listings Listing[]
+}
+
+model Media {
+  id String @id @default(cuid())
+  url String
+  type String
+  inventoryId String
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+}
+
+model Listing {
+  id String @id @default(cuid())
+  inventoryId String
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  status String @default("draft") // draft, active, sold, ended, error
+
+  // Basic Info
+  listingName String
+  listingDescription String?
+  condition String?
+  sku String?
+  tags String? // Comma-separated tags
+
+  // Pricing
+  price Float // Primary price (buy it now / fixed price)
+  compareAtPrice Float? // Original/MSRP price for displaying discounts
+  auctionStartPrice Float?
+  auctionReservePrice Float?
+  currency String @default("USD")
+
+  // Quantity
+  quantityAvailable Int @default(1)
+
+  // Category & Specifics
+  category String? // JSON string of category object: {"id": "123", "name": "Electronics", "path": "Electronics > Computers"}
+  itemSpecifics String? // JSON string of key-value pairs (e.g., {"Brand": "Nike", "Size": "M"})
+
+  // Shipping
+  shippingWeight Float? // Weight in ounces
+  shippingLength Float? // Length in inches
+  shippingWidth Float? // Width in inches
+  shippingHeight Float? // Height in inches
+  shippingProfileId String? // Shippo or marketplace shipping profile ID
+  shippingService String? // e.g., "USPS Priority", "FedEx Ground"
+  shippingCost Float? // Fixed shipping cost
+  freeShipping Boolean @default(false)
+  localPickupOnly Boolean @default(false)
+
+  // Marketplace-specific listings
+  marketplaceListings MarketplaceListing[]
+
+  // Dates
+  publishDate DateTime?
+  endDate DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MarketplaceListing {
+  id String @id @default(cuid())
+  listingId String
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  marketplace String // "ebay", "facebook", "depop", "etsy", "mercari", "poshmark"
+  marketplaceListingId String? // ID from the marketplace
+  marketplaceUrl String? // Direct URL to the listing
+  marketplaceStatus String @default("pending") // pending, active, sold, ended, error
+  marketplaceData String? // JSON string for marketplace-specific data
+
+  // Marketplace-specific pricing (can override main listing price)
+  price Float?
+
+  listedAt DateTime?
+  lastSyncedAt DateTime?
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([listingId, marketplace])
+}
+
+model EbayAuth {
+  id String @id @default(cuid())
+  userId String @default("default_user") // For now, single user system
+  accessToken String
+  refreshToken String
+  tokenType String @default("Bearer")
+  expiresAt DateTime
+  scope String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId])
+}
+
+model Shipment {
+  id String @id @default(cuid())
+  orderId String
+  carrier String
+  trackingNumber String
+  status String @default("pending") // pending, shipped, in-transit, delivered, exception
+  shippedDate DateTime?
+  estimatedDelivery DateTime?
+  recipientName String
+  recipientAddress String
+  recipientCity String
+  recipientState String
+  recipientZip String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
